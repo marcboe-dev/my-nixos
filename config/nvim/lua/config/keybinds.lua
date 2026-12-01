@@ -75,11 +75,24 @@ vim.keymap.set("n", "<leader>mm", "<cmd>make<CR>")
 vim.keymap.set({ "n", "x" }, "c", [["_c]])
 vim.keymap.set({ "n", "x" }, "C", [["_C]])
 
--- Diagnose-Text im Code ein-/ausblenden
+-- Alle LSP-Diagnosen (Signs, Squiggles, Virtual Text) ein-/ausschalten
 vim.keymap.set("n", "<leader>td", function()
+    vim.diagnostic.enable(not vim.diagnostic.is_enabled())
+end, { desc = "Toggle all diagnostics" })
+
+-- Diagnose-Text im Code ein-/ausblenden
+vim.keymap.set("n", "<leader>tD", function()
     local on = vim.diagnostic.config().virtual_text
     vim.diagnostic.config({ virtual_text = not on })
 end, { desc = "Toggle diagnostics virtual text" })
+
+-- Statuszeile (lualine) ein-/ausblenden
+local statusline_hidden = false
+vim.keymap.set("n", "<leader>tl", function()
+    statusline_hidden = not statusline_hidden
+    require("lualine").hide({ unhide = not statusline_hidden })
+    vim.o.laststatus = statusline_hidden and 0 or 2
+end, { desc = "Toggle statusline" })
 
 -- Pfeiltasten: zwischen Fenstern wechseln (Bewegen im Text mit hjkl)
 vim.keymap.set("n", "<Left>", "<C-w>h", { desc = "Fenster links" })

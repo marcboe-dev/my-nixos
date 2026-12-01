@@ -15,6 +15,10 @@
       url = "github:philc/vimium";
       flake = false; # nur der Quellcode, wird in flake.lock gepinnt
     };
+    bootdev-src = {
+      url = "github:bootdotdev/bootdev";
+      flake = false; # nur der Quellcode, wird in flake.lock gepinnt
+    };
   };
 
   outputs = {
@@ -22,6 +26,7 @@
     home-manager,
     satty-src,
     vimium-src,
+    bootdev-src,
     ...
   }: let
     lib = nixpkgs.lib;
@@ -53,6 +58,14 @@
                   };
                   buildInputs = old.buildInputs ++ [final.fontconfig];
                   doCheck = false; # Tests brauchen xkbcommon/Display
+                });
+              })
+              # Boot.dev CLI direkt aus Upstream: nixpkgs hinkt hinterher,
+              # und die CLI verweigert bei veralteter Minor-Version den Dienst.
+              (final: prev: {
+                bootdev-cli = prev.bootdev-cli.overrideAttrs (old: {
+                  version = final.lib.removeSuffix "\n" (builtins.readFile "${bootdev-src}/version.txt");
+                  src = bootdev-src;
                 });
               })
             ];

@@ -235,10 +235,10 @@ binds {
 // ------------------------------------------------------------------------
     //  MAUS PER TASTATUR  —  wl-kbptr  (Mod+A-Familie, Backspace = Schritt zurück, Esc = Abbruch)
     // ------------------------------------------------------------------------
-    // Klickbare Elemente erkennen → Label tippen → Linksklick
-    Mod+A            hotkey-overlay-title="Maus: Element anklicken (wl-kbptr)" { spawn "wl-kbptr" "-o" "modes=floating,click" "-o" "mode_floating.source=detect"; }
+        // Klickbare Elemente erkennen → Label tippen → Linksklick
+    Mod+A            hotkey-overlay-title="Maus: Element anklicken (wl-kbptr)" { spawn "wl-kbptr" "-o" "modes=floating,click" "-o" "mode_floating.source=detect" "-o" "mode_floating.label_font_size=18 50% 100"; }
     // Raster → danach verfeinern; Enter = Zeiger hinsetzen, g/h/b = Links-/Rechts-/Mittelklick
-    Mod+Alt+A        hotkey-overlay-title="Maus: Raster + Feinwahl (wl-kbptr)" { spawn "wl-kbptr" "-o" "modes=tile,bisect"; }
+    Mod+Alt+A        hotkey-overlay-title="Maus: Raster + Feinwahl (wl-kbptr)" { spawn "wl-kbptr" "-o" "modes=tile,bisect" "-o" "mode_tile.label_font_size=16 50% 100"; }
 
     // ------------------------------------------------------------------------
     //  FENSTER — GRUNDAKTIONEN  (Mod = Basis, Shift = Variante)

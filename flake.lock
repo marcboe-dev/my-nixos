@@ -1,5 +1,21 @@
 {
   "nodes": {
+    "bootdev-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1794963299,
+        "narHash": "sha256-6G6Dn43eDqqYpP27AuXKgVU+zasernfnT4acZdmwwDc=",
+        "owner": "bootdotdev",
+        "repo": "bootdev",
+        "rev": "b199e908cdc09dc7a333727d74ecef76a026c3e6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "bootdotdev",
+        "repo": "bootdev",
+        "type": "github"
+      }
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -38,6 +54,7 @@
     },
     "root": {
       "inputs": {
+        "bootdev-src": "bootdev-src",
         "home-manager": "home-manager",
         "nixpkgs": "nixpkgs",
         "satty-src": "satty-src",
