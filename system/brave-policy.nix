@@ -17,6 +17,7 @@
     MetricsReportingEnabled = false;
 
     # --- Allgemein ---
+    QuicAllowed = false; # HTTP/3 aus: hängt über NordLynx (VPN-MTU), z. B. bei Google
     BrowserSignin = 0; # no google in Browser
     SpellcheckEnabled = true;
     SpellcheckLanguage = ["de-AT" "en-US"];

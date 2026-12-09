@@ -178,6 +178,7 @@ in {
       {id = "cakobppopkpmmglabcdcklncbckjpkcl";} # voila - KI
       {id = "hdojabcconedhifhdaeifnkdagccaflk";} # Youtube-Transcript Extractor
       {id = "omkfmpieigblcllmkgbflkikinpkodlk";} # enhanced-h264ify (AV1 blockieren)
+      {id = "cnjifjpddelmedmihgijeibhnjfabmlf";} # Obsidian Web Clipper
     ];
 
     commandLineArgs = [
@@ -236,4 +237,40 @@ in {
       }
     ];
   };
+
+  # Extension-Tastenkürzel (brave://extensions/shortcuts) deklarativ festlegen.
+  # Brave speichert sie im Profil unter extensions.commands, Schlüssel "linux:<Kürzel>".
+  # Wer dort eingetragen ist, besitzt das Kürzel – andere Extensions (z.B. Obsidian
+  # Web Clipper "Toggle highlighter") bekommen es dann nicht mehr.
+  # Wird bei jedem home-manager switch gesetzt, aber nur wenn Brave geschlossen ist
+  # (Brave überschreibt Preferences beim Beenden).
+  home.activation.braveShortcuts = let
+    tabNavId = "jgncbfcokmibnbicgokmhicbkbancmod"; # aus "key" in ./tab-nav/manifest.json
+    shortcuts = {
+      "linux:Alt+Shift+H" = {
+        command_name = "tab-left";
+        extension = tabNavId;
+        global = false;
+      };
+      "linux:Alt+Shift+L" = {
+        command_name = "tab-right";
+        extension = tabNavId;
+        global = false;
+      };
+    };
+    shortcutsJson = pkgs.writeText "brave-shortcuts.json" (builtins.toJSON shortcuts);
+  in
+    lib.hm.dag.entryAfter ["writeBoundary"] ''
+      prefs="$HOME/.config/BraveSoftware/Brave-Browser/Default/Preferences"
+      if [ -f "$prefs" ]; then
+        if ${pkgs.procps}/bin/pgrep -x brave >/dev/null; then
+          echo "braveShortcuts: Brave läuft – Kürzel nicht gesetzt. Brave schließen und erneut switchen."
+        else
+          tmp="$(mktemp)"
+          ${pkgs.jq}/bin/jq --slurpfile s ${shortcutsJson} \
+            '.extensions.commands = ((.extensions.commands // {}) + $s[0])' \
+            "$prefs" > "$tmp" && run mv "$tmp" "$prefs"
+        fi
+      fi
+    '';
 }

@@ -29,7 +29,7 @@ case "$choice" in
   '[G]uitar')
     # Wie [C]ook: Workspace darunter, Brave mit den Gitarren-Videos + Terminal im Gitarrenordner
     urls=(
-      'https://www.youtube.com/watch?v=tH_Hh5c_Jo8&list=PLjXfzplO1QXBBrblwYYiZ1wUWkbMt7-sQ&index=52' # Week7 TGIAY
+      'https://www.youtube.com/watch?v=Nh1_o1FY2k4&list=PLjXfzplO1QXBBrblwYYiZ1wUWkbMt7-sQ&index=52' # Week8 TGIAY
       'https://www.youtube.com/watch?v=kFbbyt6oAmk' # The Cowboy Rides Away
       'https://www.youtube.com/watch?v=NeNBXDw5uE4' # 5 ESSENTIAL Hand and Finger Exercises
     )
