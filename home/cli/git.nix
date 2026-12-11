@@ -13,7 +13,7 @@ in {
     settings = {
       user.name = "marc";
       user.email = "marc.boehme186@example.com";
-      init.defaultBranch = "master";
+      init.defaultBranch = "main";
       pull.rebase = true;
       push.autoSetupRemote = true;
       core.editor = "nvim";

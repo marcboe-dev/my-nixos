@@ -13,8 +13,8 @@ ctrl + e        gehe ans Ende
 ctrl + a        gehe an Anfang
 
 ## Movement Word
-ctrl + b        gehe Wort Ri Zeilenende
-ctrl + f        gehe Wort Ri Zeilenanfang
+ctrl + b        gehe Buchstaben Ri Zeilenende
+ctrl + f        gehe Buchstaben Ri Zeilenanfang
 
 ## Delete words
 ctrl + w            lösche Wort vor Cursor (Ri Zeilenanfang)
