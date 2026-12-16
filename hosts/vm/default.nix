@@ -1,4 +1,4 @@
-{...}: {
+{pkgs, ...}: {
   imports = [
     ./hardware-configuration.nix
     ../../profiles/workstation.nix
@@ -20,6 +20,17 @@
   networking.networkmanager.insertNameservers = ["1.1.1.1" "9.9.9.9"];
 
   virtualisation.vmware.guest.enable = true; # copying from host to vm
+
+  # Workaround: nixpkgs hat fuse2 entfernt, damit fehlt "mount.fuse".
+  # Das vmware-guest-Modul mountet vmblock aber noch mit type = "fuse".
+  # -> mount.fuse als Symlink auf mount.fuse3 bereitstellen.
+  # Entfernen, sobald nixpkgs das Modul gefixt hat.
+  system.fsPackages = [
+    (pkgs.runCommand "mount-fuse-compat" {} ''
+      mkdir -p $out/bin
+      ln -s ${pkgs.fuse3}/bin/mount.fuse3 $out/bin/mount.fuse
+    '')
+  ];
 
   # VM-spezifische X11-Einstellung: feste Auflösung im VMware-Fenster.
   services.xserver.extraConfig = ''
