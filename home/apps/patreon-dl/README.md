@@ -1,7 +1,7 @@
 # patreon-dl – Patreon-Kurs offline speichern
 
 Lädt eine Patreon-Collection (Kurs) oder einzelne Posts komplett herunter:
-Text, Anhänge, Bilder, Audio und Videos. Ergebnis ist ein Ordner mit einer
+Text, Kommentare mit Antworten, Anhänge, Bilder, Audio und Videos. Ergebnis ist ein Ordner mit einer
 `index.html`, durch die man offline klicken kann.
 
 Voraussetzung: `./patreon-dl` ist in `home/apps/default.nix` importiert und die Config
@@ -56,7 +56,9 @@ Fehlern einfach denselben Befehl nochmal starten.
 ├── index.html              Übersicht aller Lektionen
 ├── failures.txt            nur wenn etwas fehlgeschlagen ist
 ├── 001 - <Titel>/
-│   ├── index.html          Lektion mit lokalen Links
+│   ├── index.html          Lektion mit lokalen Links und Kommentaren
+│   ├── post.md             Text + Kommentare als Markdown (Obsidian / Claude Code)
+│   ├── comments.json       Kommentare mit Antworten als Baum
 │   ├── post.json           Rohdaten (für Fehlersuche)
 │   ├── anhaenge/
 │   ├── bilder/
@@ -72,6 +74,7 @@ Fehlern einfach denselben Befehl nochmal starten.
 | `--test` | nur die ersten 3 Posts |
 | `--limit N` | nur die ersten N Posts |
 | `--no-video` | Videos überspringen (schnell, für Tests) |
+| `--no-comments` | Kommentare nicht laden |
 | `-o DIR` | anderer Zielordner (Standard `~/Patreon`) |
 | `--delay S` | Pause zwischen Posts in Sekunden (Standard 1.5) |
 | `--cookies FILE` | `cookies.txt` statt Brave-Cookies |
@@ -95,6 +98,7 @@ Meldung *„Nicht eingeloggt“* oder Fehler beim Lesen der Brave-Cookies:
 ## Hinweise
 
 - URL immer in Anführungszeichen, wegen dem `?` in der URL.
+- Patreon liefert den Post-Text als JSON (`content_json_string`); er wird zu HTML und Markdown umgewandelt.
 - Externe Links im Text (Google Drive, Dropbox …) werden nicht mitgeladen.
 - Nur für eigene, private Offline-Nutzung – nicht weitergeben.
 

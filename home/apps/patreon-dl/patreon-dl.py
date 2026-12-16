@@ -2,7 +2,8 @@
 """patreon-dl – lädt einen Patreon-Kurs (Collection) oder einzelne Posts
 komplett für die Offline-Nutzung herunter.
 
-Pro Post:  Text (HTML), alle Anhänge, Bilder, Audio, Videos (via yt-dlp)
+Pro Post:  Text (HTML + post.md), Kommentare mit Antworten, alle Anhänge,
+           Bilder, Audio, Videos (via yt-dlp)
 Gesamt:    index.html zum Durchklicken, failures.txt bei Fehlern
 
 Aufruf:
@@ -245,6 +246,207 @@ def parse_target(url):
              "Erwartet: …/collection/<id> oder …/posts/<titel>-<id>")
 
 
+# ─── Kommentare ────────────────────────────────────────────────────
+
+COMMENT_PARAMS = {
+    "include": "commenter,replies,replies.commenter",
+    "fields[comment]": "body,created,deleted_at,is_by_patron,is_by_creator,vote_sum,reply_count",
+    "fields[user]": "full_name,url",
+    "page[count]": "50",
+    "sort": "created",
+    "json-api-version": "1.0",
+}
+
+
+def _paged(session, url, params):
+    """Alle Seiten einer JSON-API-Liste: (data, included) zusammengefasst."""
+    data, included = [], []
+    while url:
+        r = get(session, url, params=params)
+        r.raise_for_status()
+        j = r.json()
+        data += j.get("data", [])
+        included += j.get("included", [])
+        url, params = (j.get("links") or {}).get("next"), None   # next enthält alle Parameter
+    return data, included
+
+
+def fetch_comments(session, post_id):
+    """Alle Kommentare eines Posts als Baum:
+    [{id, author, creator, created, body, votes, deleted, replies: [...]}]"""
+    top, inc = _paged(session, f"{API}/posts/{post_id}/comments", COMMENT_PARAMS)
+    users = {i["id"]: i["attributes"] for i in inc if i["type"] == "user"}
+    comments = {i["id"]: i for i in inc if i["type"] == "comment"}
+
+    def node(c):
+        at = c.get("attributes") or {}
+        rel = c.get("relationships") or {}
+        uid = ((rel.get("commenter") or {}).get("data") or {}).get("id")
+        reply_ids = [r["id"] for r in ((rel.get("replies") or {}).get("data") or [])]
+        if len(reply_ids) < (at.get("reply_count") or 0):
+            # nicht alle Antworten mitgeliefert -> eigener Endpunkt
+            more, minc = _paged(session, f"{API}/comments/{c['id']}/replies", COMMENT_PARAMS)
+            users.update({i["id"]: i["attributes"] for i in minc if i["type"] == "user"})
+            for m in more:
+                comments[m["id"]] = m
+            reply_ids = [m["id"] for m in more]
+        u = users.get(uid) or {}
+        return {
+            "id": c["id"],
+            "author": u.get("full_name") or "(unbekannt)",
+            "author_url": u.get("url"),
+            "creator": bool(at.get("is_by_creator")),
+            "created": at.get("created") or "",
+            "body": at.get("body") or "",
+            "votes": at.get("vote_sum") or 0,
+            "deleted": bool(at.get("deleted_at")),
+            "replies": [node(comments[r]) for r in reply_ids if r in comments],
+        }
+
+    return [node(c) for c in top]
+
+
+def count_comments(tree):
+    return sum(1 + count_comments(c["replies"]) for c in tree)
+
+
+# ─── Rich Text (content_json_string, TipTap/ProseMirror) ───────────
+# Patreon liefert den Post-Text inzwischen nur noch als JSON-Dokument,
+# "content" (HTML) ist leer.
+
+def _marked_html(text, marks):
+    s = html.escape(text)
+    for m in marks or []:
+        t, at = m.get("type"), m.get("attrs") or {}
+        if t == "bold":
+            s = f"<strong>{s}</strong>"
+        elif t == "italic":
+            s = f"<em>{s}</em>"
+        elif t == "underline":
+            s = f"<u>{s}</u>"
+        elif t == "strike":
+            s = f"<s>{s}</s>"
+        elif t == "code":
+            s = f"<code>{s}</code>"
+        elif t == "link" and at.get("href"):
+            s = f'<a href="{html.escape(at["href"])}">{s}</a>'
+    return s
+
+
+def doc_to_html(n):
+    t, at = n.get("type"), n.get("attrs") or {}
+    inner = "".join(doc_to_html(c) for c in n.get("content") or [])
+    if t == "text":
+        return _marked_html(n.get("text", ""), n.get("marks"))
+    if t == "hardBreak":
+        return "<br>"
+    if t == "paragraph":
+        return f"<p>{inner}</p>"
+    if t == "heading":
+        lv = min(max(int(at.get("level") or 2), 1), 6)
+        return f"<h{lv}>{inner}</h{lv}>"
+    if t == "bulletList":
+        return f"<ul>{inner}</ul>"
+    if t == "orderedList":
+        return f"<ol start='{int(at.get('order') or 1)}'>{inner}</ol>"
+    if t == "listItem":
+        return f"<li>{inner}</li>"
+    if t == "blockquote":
+        return f"<blockquote>{inner}</blockquote>"
+    if t == "codeBlock":
+        return f"<pre><code>{inner}</code></pre>"
+    if t == "horizontalRule":
+        return "<hr>"
+    if at.get("src"):   # image und ähnliche Medien-Knoten
+        cap = html.escape(at.get("caption") or "")
+        img = f'<img src="{html.escape(at["src"])}" alt="{html.escape(at.get("alt") or "")}">'
+        return f"<figure>{img}<figcaption>{cap}</figcaption></figure>" if cap else f"<p>{img}</p>"
+    if at.get("url") or at.get("href"):   # Embeds
+        u = html.escape(at.get("url") or at.get("href"))
+        return f'<p><a href="{u}">{u}</a></p>{inner}'
+    return inner   # doc und unbekannte Knoten: nur Inhalt
+
+
+def _marked_md(text, marks, urlmap):
+    s = text
+    for m in marks or []:
+        t, at = m.get("type"), m.get("attrs") or {}
+        if not s.strip():
+            break
+        if t == "bold":
+            s = f"**{s}**"
+        elif t == "italic":
+            s = f"*{s}*"
+        elif t == "strike":
+            s = f"~~{s}~~"
+        elif t == "code":
+            s = f"`{s}`"
+        elif t == "link" and at.get("href"):
+            s = f"[{s}]({md_url(urlmap.get(at['href'], at['href']))})"
+    return s
+
+
+def md_url(u):
+    """Lokale Pfade mit Leerzeichen in <> setzen, damit Markdown-Links halten."""
+    return f"<{u}>" if " " in u else u
+
+
+def doc_to_md(n, urlmap, depth=0):
+    """TipTap-JSON -> Markdown. urlmap: Original-URL -> lokaler Pfad."""
+    t, at = n.get("type"), n.get("attrs") or {}
+    kids = n.get("content") or []
+
+    def inline():
+        return "".join(doc_to_md(c, urlmap, depth) for c in kids)
+
+    if t == "text":
+        return _marked_md(n.get("text", ""), n.get("marks"), urlmap)
+    if t == "hardBreak":
+        return "  \n"
+    if t == "paragraph":
+        return inline().strip() + "\n\n"
+    if t == "heading":
+        return "#" * min(max(int(at.get("level") or 2), 1), 6) + " " + inline().strip() + "\n\n"
+    if t in ("bulletList", "orderedList"):
+        out, num = [], int(at.get("order") or 1)
+        for i, li in enumerate(kids):
+            bullet = f"{num + i}. " if t == "orderedList" else "- "
+            body = "".join(doc_to_md(c, urlmap, depth + 1) for c in li.get("content") or []).strip()
+            pad = " " * len(bullet)
+            out.append(bullet + body.replace("\n", "\n" + pad))
+        return "\n".join(out) + "\n\n"
+    if t == "blockquote":
+        body = inline().strip()
+        return "\n".join("> " + l if l else ">" for l in body.split("\n")) + "\n\n"
+    if t == "codeBlock":
+        lang = at.get("language") or ""
+        return f"```{lang}\n" + "".join(c.get("text", "") for c in kids) + "\n```\n\n"
+    if t == "horizontalRule":
+        return "---\n\n"
+    if at.get("src"):
+        src = urlmap.get(at["src"], at["src"])
+        cap = at.get("caption") or ""
+        return f"![{at.get('alt') or cap}]({md_url(src)})" + (f"\n*{cap}*" if cap else "") + "\n\n"
+    if at.get("url") or at.get("href"):
+        u = at.get("url") or at.get("href")
+        return f"<{u}>\n\n" + inline()
+    return inline()
+
+
+def html_to_md(s):
+    """Grobe Umwandlung für alte Posts, die noch HTML statt JSON liefern."""
+    s = re.sub(r"<br\s*/?>", "\n", s, flags=re.I)
+    s = re.sub(r"<h([1-6])[^>]*>(.*?)</h\1>",
+               lambda m: "\n" + "#" * int(m.group(1)) + " " + m.group(2) + "\n", s, flags=re.I | re.S)
+    s = re.sub(r"<li[^>]*>", "\n- ", s, flags=re.I)
+    s = re.sub(r"<img[^>]*?src=\"([^\"]+)\"[^>]*>", lambda m: f"![]({md_url(m.group(1))})", s, flags=re.I)
+    s = re.sub(r"<a[^>]*?href=\"([^\"]+)\"[^>]*>(.*?)</a>",
+               lambda m: f"[{m.group(2)}]({md_url(m.group(1))})", s, flags=re.I | re.S)
+    s = re.sub(r"</(p|div|ul|ol|blockquote)>", "\n\n", s, flags=re.I)
+    s = html.unescape(re.sub(r"<[^>]+>", "", s))
+    return re.sub(r"\n{3,}", "\n\n", s).strip() + "\n"
+
+
 # ─── Video via yt-dlp ──────────────────────────────────────────────
 
 def ytdlp(url, folder: Path, cookiefile, referer=None):
@@ -346,15 +548,26 @@ def process_post(session, post_id, outdir: Path, idx, args, cookiefile, existing
             errors.append(f"Video: {embed or a.get('url')}")
 
     # 4) Bilder und Patreon-Dateilinks im Text herunterladen und Links umschreiben
-    content = a.get("content") or a.get("teaser_text") or ""
+    rich = None
+    if not a.get("content") and a.get("content_json_string"):
+        try:
+            rich = json.loads(a["content_json_string"])
+        except ValueError:
+            rich = None
+    content = (a.get("content") or (doc_to_html(rich) if rich else "")
+               or html.escape(a.get("teaser_text") or ""))
     counter = iter(range(1, 10_000))
+    urlmap = {}   # Original-URL -> lokaler Pfad (für post.md)
 
     def repl_img(m):
         url = html.unescape(m.group(2))
         ext = Path(urlparse(url).path).suffix or ".jpg"
         dest = unique(folder / "bilder" / f"bild_{next(counter):03d}{ext}", taken)
         rel = grab(url, dest, dest.name)
-        return f'{m.group(1)}"{quote(rel.as_posix())}"' if rel else m.group(0)
+        if not rel:
+            return m.group(0)
+        urlmap[url] = rel.as_posix()
+        return f'{m.group(1)}"{quote(rel.as_posix())}"'
 
     def repl_link(m):
         url = html.unescape(m.group(2))
@@ -364,6 +577,7 @@ def process_post(session, post_id, outdir: Path, idx, args, cookiefile, existing
         rel = grab(url, unique(folder / "anhaenge" / name, taken), name)
         if rel:
             attachments.append(rel)
+            urlmap[url] = rel.as_posix()
             return f'{m.group(1)}"{quote(rel.as_posix())}"'
         return m.group(0)
 
@@ -372,7 +586,21 @@ def process_post(session, post_id, outdir: Path, idx, args, cookiefile, existing
 
     videos = sorted(p.relative_to(folder) for p in (folder / "video").glob("*")
                     if p.suffix not in (".part", ".ytdl")) if (folder / "video").exists() else []
-    write_post_html(folder, title, a, content, attachments, videos)
+    # 5) Kommentare und Antworten
+    comments = []
+    if not args.no_comments and (a.get("comment_count") or 0) > 0:
+        try:
+            comments = fetch_comments(session, post_id)
+            (folder / "comments.json").write_text(
+                json.dumps(comments, indent=2, ensure_ascii=False))
+            log(f"  ✓ {count_comments(comments)} Kommentare")
+        except Exception as e:
+            errors.append(f"Kommentare: {e}")
+            log(f"  ✗ Kommentare: {e}")
+
+    write_post_html(folder, title, a, content, attachments, videos, comments)
+    md_body = doc_to_md(rich, urlmap) if rich else html_to_md(content)
+    write_post_md(folder, title, post_id, a, md_body, attachments, videos, comments)
     return folder, title, errors
 
 
@@ -384,6 +612,10 @@ CSS = """
 body{background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem}
 a{color:var(--link)} img,video{max-width:100%;height:auto} small{color:var(--mute)}
 li{margin:.3rem 0} hr{border:0;border-top:1px solid var(--line)}
+blockquote{margin:1rem 0;padding-left:1rem;border-left:3px solid var(--line)}
+.c{margin:.8rem 0;padding-left:.8rem;border-left:2px solid var(--line)}
+.c .c{margin-left:1rem} .c p{margin:.2rem 0;white-space:pre-wrap}
+.creator{font-size:.75rem;border:1px solid var(--line);border-radius:4px;padding:0 .3rem}
 """
 
 
@@ -393,7 +625,19 @@ def page(title, body):
             f"<title>{html.escape(title)}</title><style>{CSS}</style><body>{body}</body></html>")
 
 
-def write_post_html(folder, title, a, content, attachments, videos):
+def comments_html(tree):
+    out = []
+    for c in tree:
+        badge = " <span class='creator'>Creator</span>" if c["creator"] else ""
+        body = "<em>(gelöscht)</em>" if c["deleted"] else html.escape(c["body"])
+        out.append(f"<div class='c'><small><strong>{html.escape(c['author'])}</strong>{badge}"
+                   f" · {html.escape(c['created'][:16].replace('T', ' '))}"
+                   f"{' · ▲ ' + str(c['votes']) if c['votes'] else ''}</small>"
+                   f"<p>{body}</p>{comments_html(c['replies'])}</div>")
+    return "".join(out)
+
+
+def write_post_html(folder, title, a, content, attachments, videos, comments=()):
     parts = [f"<p><a href='../index.html'>← Übersicht</a></p>",
              f"<h1>{html.escape(title)}</h1>",
              f"<small>{html.escape(a.get('published_at') or '')} · "
@@ -408,7 +652,42 @@ def write_post_html(folder, title, a, content, attachments, videos):
         parts.append("<hr><h2>Anhänge</h2><ul>" + "".join(
             f"<li><a href='{quote(p.as_posix())}'>{html.escape(p.name)}</a></li>"
             for p in dict.fromkeys(attachments)) + "</ul>")
+    if comments:
+        parts.append(f"<hr><h2>Kommentare ({count_comments(comments)})</h2>"
+                     + comments_html(comments))
     (folder / "index.html").write_text(page(title, "".join(parts)), encoding="utf-8")
+
+
+def comments_md(tree, depth=0):
+    out, pad = [], "  " * depth
+    for c in tree:
+        head = f"**{c['author']}**" + (" (Creator)" if c["creator"] else "") \
+            + f" · {c['created'][:16].replace('T', ' ')}" \
+            + (f" · ▲ {c['votes']}" if c["votes"] else "")
+        body = "*(gelöscht)*" if c["deleted"] else c["body"].strip()
+        out.append(f"{pad}- {head}  ")
+        out += [f"{pad}  {l}" if l.strip() else "" for l in body.split("\n")]
+        if c["replies"]:
+            out.append(comments_md(c["replies"], depth + 1))
+    return "\n".join(out)
+
+
+def write_post_md(folder, title, post_id, a, body, attachments, videos, comments):
+    """post.md: alles Lesbare eines Posts in einer Datei (für Obsidian / Claude Code)."""
+    def link(p):
+        return f"[{p.name}]({md_url(p.as_posix())})"
+    q = title.replace('"', '\\"')
+    parts = ["---", f'title: "{q}"', f"post_id: {post_id}",
+             f"date: {a.get('published_at') or ''}", f"url: {a.get('url') or ''}",
+             f"comments: {count_comments(comments)}", "---", "", f"# {title}", ""]
+    if videos:
+        parts += ["## Videos", ""] + [f"- {link(v)}" for v in videos] + [""]
+    parts += ["## Inhalt", "", body.strip() or "*(kein Text)*", ""]
+    if attachments:
+        parts += ["## Anhänge", ""] + [f"- {link(p)}" for p in dict.fromkeys(attachments)] + [""]
+    if comments:
+        parts += [f"## Kommentare ({count_comments(comments)})", "", comments_md(comments), ""]
+    (folder / "post.md").write_text("\n".join(parts), encoding="utf-8")
 
 
 def write_index(outdir, title, entries):
@@ -529,6 +808,7 @@ def main():
     ap.add_argument("--cookies", help="Netscape cookies.txt statt Browser")
     ap.add_argument("--session-id", help="Wert des Cookies session_id")
     ap.add_argument("--no-video", action="store_true", help="Videos überspringen")
+    ap.add_argument("--no-comments", action="store_true", help="Kommentare nicht laden")
     ap.add_argument("--test", action="store_true",
                     help="Testlauf: nur die nächsten 3 offenen Posts (= --limit 3)")
     ap.add_argument("--limit", type=int, default=None,
