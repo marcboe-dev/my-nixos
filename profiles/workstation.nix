@@ -54,4 +54,9 @@
 
   # ── Programme ────────────────────────────────────────
   programs.firefox.enable = true;
+
+  programs.localsend = {
+    enable = true;
+    openFirewall = true; # öffnet Port 53317 (TCP + UDP) für Discovery und Transfer
+  };
 }
