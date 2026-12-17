@@ -17,7 +17,7 @@
     rightcontrol = "layer(altgr)";
   };
 
-  networking.networkmanager.insertNameservers = ["1.1.1.1" "9.9.9.9"];
+  networking.nameservers = ["1.1.1.1" "9.9.9.9"];
 
   virtualisation.vmware.guest.enable = true; # copying from host to vm
 
