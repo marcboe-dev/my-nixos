@@ -13,6 +13,7 @@ return {
     "brenoprata10/nvim-highlight-colors",
     "tpope/vim-fugitive",
     "mbbill/undotree",
+    "stevearc/oil.nvim", -- Ordner wie Text bearbeiten (Konfiguration: after/plugin/oil.lua)
     "ojroques/vim-oscyank",
     "captbaritone/better-indent-support-for-php-with-html",
     "mikesmithgh/kitty-scrollback.nvim",

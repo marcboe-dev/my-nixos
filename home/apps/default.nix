@@ -10,5 +10,6 @@
     ./google-drive.nix
     ./patreon-dl
     ./qbittorrent.nix
+    ./rustdesk.nix
   ];
 }
