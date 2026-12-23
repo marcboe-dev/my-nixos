@@ -23,11 +23,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794963576,
-        "narHash": "sha256-+CPrP74GDJ63f7bgEFC9Av4hbxc7K9WUNv1ZVRifRe8=",
+        "lastModified": 1797947730,
+        "narHash": "sha256-k43TF/UcOVGea9bDjoanhevvhwjc2xe+JACCdN8cMys=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "2b13c9cb3aa20653e6f8ee0b7f8331a53ea9b0a9",
+        "rev": "2bceff1495c3d01fd16f646361c7916b4c1a577c",
         "type": "github"
       },
       "original": {
@@ -64,11 +64,11 @@
     "satty-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1794945462,
-        "narHash": "sha256-iUEGa63JBJhFT7gZ4NB6N28eri4mtzqQWcQ62M6SOCo=",
+        "lastModified": 1798002143,
+        "narHash": "sha256-CJI8XPFxkXGnRddJQ/R0317aNyav6W6CQ1RgabqFkaE=",
         "owner": "Satty-org",
         "repo": "Satty",
-        "rev": "9b953e4b1408fe41e2b874a64402bad39c7ad5da",
+        "rev": "cb05aea6eea22f1c630b4075b2de84e44978d78c",
         "type": "github"
       },
       "original": {
@@ -80,11 +80,11 @@
     "vimium-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1794596434,
-        "narHash": "sha256-pyjRlKYD9p9UGnj9+PRVpschnnaL2IZJaEF0GWyGhHI=",
+        "lastModified": 1795820057,
+        "narHash": "sha256-u3LSGR8W222Mcm10jt5fmo6KAoTI1zDeOapVXk6kGjg=",
         "owner": "philc",
         "repo": "vimium",
-        "rev": "4046615ae4128d485fce3335fc1032e6f87c630a",
+        "rev": "e66c09c256da535eab0f292ac92a733d80ce68c1",
         "type": "github"
       },
       "original": {
