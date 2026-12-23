@@ -8,6 +8,8 @@
 // https://niri-wm.github.io/niri/Configuration:-Input
 
 prefer-no-csd
+// Alten Thunar-Daemon aus früherer Sitzung beenden (sonst öffnet Super+Alt+F kein Fenster)
+spawn-at-startup "systemctl" "--user" "stop" "thunar.service"
 spawn-at-startup "noctalia"
 
 gestures {
