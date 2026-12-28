@@ -11,5 +11,6 @@
     ./patreon-dl
     ./qbittorrent.nix
     ./rustdesk.nix
+    ./pinta.nix
   ];
 }
