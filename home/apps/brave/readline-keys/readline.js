@@ -3,8 +3,8 @@
 //   Alt+B          ein Wort zurück
 //   Alt+F          ein Wort vor (an das Wortende, wie in bash)
 //   Alt+D          vom Cursor bis zum Ende des nächsten Worts löschen
-//   Alt+Backspace  vom Cursor bis zum Anfang des vorigen Worts löschen
-//                  (Ctrl+W ist in Chromium reserviert und nicht abfangbar)
+//   Alt+Backspace / Ctrl+W  vom Cursor bis zum Anfang des vorigen Worts löschen
+//                  (Ctrl+W geht nur, weil default.nix es von "Tab schließen" löst)
 // Nach Esc (Vimium nimmt dem Feld den Fokus = "Normal Mode"):
 //   I  zurück ins zuletzt benutzte Feld, Zeilenanfang (erstes Nicht-Leerzeichen)
 //   A  zurück ins zuletzt benutzte Feld, Zeilenende
@@ -54,6 +54,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.altKey && !e.ctrlKey && k === "d") action = "killword";
   else if (e.altKey && !e.ctrlKey && k === "backspace") action = "killback";
   else if (e.ctrlKey && e.altKey && e.code === "KeyH") action = "killback";
+  else if (e.ctrlKey && !e.altKey && k === "w") action = "killback";
   if (!action) return;
 
   const el = deepActive();

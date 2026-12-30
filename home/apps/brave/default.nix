@@ -267,8 +267,12 @@ in {
           echo "braveShortcuts: Brave läuft – Kürzel nicht gesetzt. Brave schließen und erneut switchen."
         else
           tmp="$(mktemp)"
-          ${pkgs.jq}/bin/jq --slurpfile s ${shortcutsJson} \
-            '.extensions.commands = ((.extensions.commands // {}) + $s[0])' \
+            ${pkgs.jq}/bin/jq --slurpfile s ${shortcutsJson} \
+            '.extensions.commands = ((.extensions.commands // {}) + $s[0])
+             # 34015 = "Tab schließen": Ctrl+W freigeben (für readline-keys), Ctrl+F4 bleibt
+             | if .brave.accelerators["34015"]
+               then .brave.accelerators["34015"] -= ["Control+KeyW"]
+               else . end' \
             "$prefs" > "$tmp" && run mv "$tmp" "$prefs"
         fi
       fi
