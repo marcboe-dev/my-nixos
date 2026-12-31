@@ -12,5 +12,6 @@
     ./qbittorrent.nix
     ./rustdesk.nix
     ./pinta.nix
+    ./pdfcraft.nix
   ];
 }

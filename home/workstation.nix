@@ -45,6 +45,9 @@ in {
     automount = true;
     notify = true;
     tray = "never"; # kein Tray nötig
+
+    # "Browse directory" öffnet Thunar statt xdg-open (landete im Browser)
+    settings.program_options.file_manager = "${osConfig.programs.thunar.finalPackage}/bin/thunar";
   };
 
   programs.texlive = {

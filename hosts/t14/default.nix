@@ -8,6 +8,9 @@
   # Ändern: hier umstellen ODER  install t14 niri|qtile  erneut ausführen.
   my.desktop = "niri";
 
+  # VMware Workstation als Host für VMs (siehe system/virtualisation.nix)
+  my.virtualisation.enable = true;
+
   # Laptop-Teile einschalten, Werte dieser Maschine
   my.laptop = {
     enable = true;

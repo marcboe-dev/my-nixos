@@ -8,5 +8,6 @@
     ./brave-policy.nix
     ./thunar.nix
     ./terminal.nix
+    ./virtualisation.nix
   ];
 }
