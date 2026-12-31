@@ -224,6 +224,9 @@ binds {
     Mod+Shift+E      { quit; }
     Ctrl+Alt+Delete  { quit; }
 
+    //vm-switcher
+    Mod+Escape       hotkey-overlay-title="VM-Modus: Super an VM / Host" { spawn "vm-mode"; }
+
 
     // ------------------------------------------------------------------------
     //  SCREENSHOTS  —  Print-Familie  (Mod+S = schnelle Region ohne Print-Taste)

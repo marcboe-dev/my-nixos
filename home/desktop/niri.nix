@@ -33,6 +33,7 @@ in
       (mkScript "dfr-screenshot" [grim slurp jq wl-clipboard satty coreutils procps])
       (mkScript "dfr-float-spawn" [jq coreutils])
       (mkScript "dfr-launch-or-focus" [jq])
+      (mkScript "vm-mode" [gnused coreutils libnotify])
     ];
 
     # Einheitliches Cursor-Theme (inkl. Crosshair für slurp), skaliert sauber
